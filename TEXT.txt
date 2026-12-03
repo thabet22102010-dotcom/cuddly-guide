@@ -1,0 +1,8 @@
+fps-multiplayer/
+├── package.json
+├── server.js
+└── public/
+    ├── index.html
+    ├── style.css
+    ├── map.js
+    └── game.js

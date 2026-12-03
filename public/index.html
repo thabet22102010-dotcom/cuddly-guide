@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ساحة القتال 3D - أونلاين</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- شاشة البداية -->
+  <div id="lobbyOverlay" class="overlay">
+    <div class="lobby-card wide-card">
+      <div class="lobby-header">
+        <div>
+          <h1>🎯 ساحة القتال 3D</h1>
+          <p class="subtitle">خرائط عملاقة 100× • طائرة إنزال • بوتات AI • مايك صوتي</p>
+        </div>
+        <div class="profile-pill">
+          <span>ID: <strong id="profileId" dir="ltr">-</strong></span>
+          <span>المستوى: <strong id="profileLevel">1</strong></span>
+          <span><strong id="profileResources">300</strong> 🪙</span>
+        </div>
+      </div>
+
+      <!-- تسجيل الدخول بالجيميل وحفظ الأصدقاء -->
+      <div class="gmail-bar">
+        <input type="email" id="gmailInput" placeholder="أدخل حساب Gmail للدخول وحفظ الأصدقاء..." />
+        <button type="button" id="gmailLoginBtn" class="btn-secondary">دخول بالجيميل</button>
+        <button type="button" id="openFriendsBtn" class="btn-secondary">👥 الأصدقاء</button>
+      </div>
+      <div id="gmailStatus" class="gmail-status">غير مسجل بالجيميل (يُحفظ محلياً)</div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="playerNameInput">اسم اللاعب</label>
+          <input type="text" id="playerNameInput" placeholder="اكتب اسمك هنا..." maxlength="18" />
+        </div>
+        <div class="form-group">
+          <label for="roomCodeInput">ID السيرفر / الغرفة (أرسله لصديقك)</label>
+          <div class="room-row">
+            <input type="text" id="roomCodeInput" placeholder="مثال: ARENA1" maxlength="16" value="ARENA1" />
+            <button type="button" id="copyRoomBtn" class="btn-secondary" title="نسخ ID الجيم">نسخ</button>
+            <button type="button" id="randomRoomBtn" class="btn-secondary">عشوائي</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="teamSelect">الفريق (للـ Knock والإحياء)</label>
+          <select id="teamSelect">
+            <option value="blue">🔵 الفريق الأزرق (تعاوني)</option>
+            <option value="red">🔴 الفريق الأحمر (تعاوني)</option>
+            <option value="solo">⚔️ فردي (ضد الجميع)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="botCountSelect">عدد بوتات الذكاء الاصطناعي (AI)</label>
+          <select id="botCountSelect">
+            <option value="0">بدون بوتات (0)</option>
+            <option value="10" selected>10 بوتات AI</option>
+            <option value="20">20 بوت AI</option>
+            <option value="30">30 بوت AI</option>
+            <option value="50">50 بوت AI (وضع الباتل رويال)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>اختر الخريطة (مكبرة 100 ضعف)</label>
+        <div id="mapSelector" class="map-grid">
+          <button type="button" class="map-option active" data-map="classic">
+            <strong>1. الساحة الكلاسيكية</strong>
+            <span>800×800 • علاج في الزوايا الـ 4</span>
+          </button>
+          <button type="button" class="map-option" data-map="urban">
+            <strong>2. المجمع الحضري</strong>
+            <span>1000×1000 • مدن ومبانٍ متعددة</span>
+          </button>
+          <button type="button" class="map-option" data-map="desert">
+            <strong>3. القلعة الصحراوية</strong>
+            <span>1200×1200 • قلاع وأبراج 4 طوابق</span>
+          </button>
+          <button type="button" class="map-option" data-map="neon">
+            <strong>4. الحي الليلي النيون</strong>
+            <span>900×900 • أبراج وجسور • علاج بالزوايا</span>
+          </button>
+          <button type="button" class="map-option" data-map="harbor">
+            <strong>5. المرفأ الصناعي</strong>
+            <span>1300×1100 • مستودعات وحاويات</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- مشغّل موسيقى اللوبي -->
+      <div class="music-bar">
+        <span id="musicLabel" class="music-label">🎵 جاري فحص public/audio...</span>
+        <div class="music-controls">
+          <button type="button" id="musicToggleBtn" class="btn-mini">▶ تشغيل</button>
+          <button type="button" id="musicNextBtn" class="btn-mini">⏭</button>
+          <input type="range" id="musicVolSlider" min="0" max="1" step="0.05" value="0.35" title="مستوى الصوت" />
+        </div>
+      </div>
+
+      <p id="lobbyError" class="error-text hidden"></p>
+
+      <div class="lobby-actions">
+        <button type="button" id="joinBtn" class="btn-primary">دخول اللوبي والغرفة</button>
+        <button type="button" id="openArmoryFromStart" class="btn-secondary">الشخصيات والأسلحة</button>
+        <button type="button" id="openSettingsFromStart" class="btn-secondary">⚙️ الإعدادات</button>
+      </div>
+
+      <div class="controls-box">
+        <h3>التحكم السريع</h3>
+        <ul>
+          <li><span>W A S D</span> الحركة | <span>Shift</span> ركض تلقائي | <span>Shift + C</span> تزحلق | <span>C</span> جلوس</li>
+          <li><span>Space</span> قفز / نزول من الطائرة / باراشوت (من 3+ طوابق) | <span>Space ×2</span> قفزة ثانية</li>
+          <li><span>E</span> إحياء الصديق الساقط | <span>V</span> فتح/إغلاق المايك الصوتي</li>
+          <li><span>الزر الأيمن</span> منظار | <span>1-3</span> سلاح/مسدس/سكين | <span>F</span> استعراض | <span>Q</span> قنبلة | <span>G</span> رقصة</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الأصدقاء وإرسال الـ ID -->
+  <div id="friendsOverlay" class="overlay hidden">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <h2>👥 الأصدقاء والـ ID</h2>
+        <button type="button" id="closeFriendsBtn" class="btn-mini">إغلاق</button>
+      </div>
+      <p class="subtitle" style="margin-bottom:10px;">الـ ID الخاص بك: <strong id="friendsMyId" dir="ltr">-</strong> <button type="button" id="copyMyIdBtn" class="btn-mini">نسخ الـ ID</button></p>
+      <div class="room-row" style="margin-bottom:12px;">
+        <input type="text" id="friendQueryInput" placeholder="أدخل ID الصديق أو الجيميل لإضافته..." />
+        <button type="button" id="addFriendBtn" class="btn-primary" style="flex:0 0 auto;padding:8px 14px;">إضافة</button>
+      </div>
+      <div id="friendsListBox" class="players-list" style="max-height:240px;"></div>
+    </div>
+  </div>
+
+  <!-- لوبي انتظار اللاعبين قبل بدء الجولة -->
+  <div id="waitingOverlay" class="overlay hidden">
+    <div class="lobby-card wide-card">
+      <div class="lobby-header">
+        <div>
+          <h2>🛡️ لوبي الجيم: <span id="waitRoomCode">-</span> <button type="button" id="waitCopyIdBtn" class="btn-mini">نسخ ID</button></h2>
+          <p class="subtitle">الخريطة: <strong id="waitMapName">-</strong> | البوتات: <strong id="waitBotLabel">10</strong></p>
+        </div>
+        <button type="button" id="waitExitBtn" class="btn-danger">خروج للبداية</button>
+      </div>
+
+      <div class="form-row-2" style="margin-bottom:10px;">
+        <div class="form-group" style="margin:0;">
+          <label for="waitMapSelect">تغيير الخريطة:</label>
+          <select id="waitMapSelect">
+            <option value="classic">1. الساحة الكلاسيكية</option>
+            <option value="urban">2. المجمع الحضري</option>
+            <option value="desert">3. القلعة الصحراوية</option>
+            <option value="neon">4. الحي الليلي النيون</option>
+            <option value="harbor">5. المرفأ الصناعي</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="waitBotSelect">عدد بوتات AI:</label>
+          <select id="waitBotSelect">
+            <option value="0">0 بوت</option>
+            <option value="10">10 بوتات</option>
+            <option value="20">20 بوت</option>
+            <option value="30">30 بوت</option>
+            <option value="50">50 بوت</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="waiting-players-box">
+        <h3>اللاعبون في الغرفة (<span id="waitPlayerCount">1</span>)</h3>
+        <div id="waitPlayersList" class="players-list"></div>
+      </div>
+
+      <div class="lobby-actions">
+        <button type="button" id="startMatchBtn" class="btn-primary">✈️ إقلاع الطائرة وبدء الجولة</button>
+        <button type="button" id="openArmoryFromWait" class="btn-secondary">الشخصية / السلاح / الرقصة</button>
+        <button type="button" id="openSettingsFromWait" class="btn-secondary">⚙️ الإعدادات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الشخصيات والأسلحة والترقيات والرقصات -->
+  <div id="armoryOverlay" class="overlay hidden">
+    <div class="lobby-card wide-card">
+      <div class="lobby-header">
+        <h2>🎒 التجهيز والمتجر</h2>
+        <div class="profile-pill">
+          <span>المستوى <strong id="armoryLevel">1</strong></span>
+          <span><strong id="armoryResources">300</strong> 🪙</span>
+        </div>
+      </div>
+
+      <div class="tabs-row">
+        <button type="button" class="tab-btn active" data-tab="chars">الشخصيات والبدلات</button>
+        <button type="button" class="tab-btn" data-tab="weapons">الأسلحة والترقية</button>
+        <button type="button" class="tab-btn" data-tab="knives">السكاكين والسكنات</button>
+        <button type="button" class="tab-btn" data-tab="dances">الرقصات</button>
+      </div>
+
+      <div id="tab-chars" class="tab-panel">
+        <label>اختر الشخصية (5 رجالية + 5 نسائية):</label>
+        <div id="charsGrid" class="mini-grid"></div>
+        <label style="margin-top:10px;">اختر البدلة (10 بدلات للشخصية):</label>
+        <div id="suitsGrid" class="mini-grid"></div>
+      </div>
+
+      <div id="tab-weapons" class="tab-panel hidden">
+        <label>اختر السلاح الأساسي وطوّره بالعملات:</label>
+        <div id="weaponsGrid" class="mini-grid"></div>
+      </div>
+
+      <div id="tab-knives" class="tab-panel hidden">
+        <label>اختر السكين (ومنها كارامبيت):</label>
+        <div id="knivesGrid" class="mini-grid"></div>
+        <label style="margin-top:10px;">متجر السكنات:</label>
+        <div id="skinsGrid" class="mini-grid"></div>
+      </div>
+
+      <div id="tab-dances" class="tab-panel hidden">
+        <label>اختر الرقصة المفعّلة بزر G:</label>
+        <div id="dancesGrid" class="mini-grid"></div>
+      </div>
+
+      <button type="button" id="closeArmoryBtn" class="btn-primary" style="margin-top:14px;">حفظ وإغلاق</button>
+    </div>
+  </div>
+
+  <!-- نافذة الإعدادات المتقدمة -->
+  <div id="settingsOverlay" class="overlay hidden">
+    <div class="lobby-card wide-card">
+      <div class="lobby-header">
+        <h2>⚙️ الإعدادات المتقدمة</h2>
+        <button type="button" id="resetSettingsBtn" class="btn-mini">استعادة الافتراضي</button>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="setting-section">
+          <h4>الدم والتصويب</h4>
+          <label class="check-row">
+            <input type="checkbox" id="bloodToggle" checked />
+            إظهار مؤثرات الدم عند الإصابة والقتل
+          </label>
+          <div class="slider-row">
+            <span>خفة السلاح أثناء التصويب (ADS): <strong id="adsSpeedVal">14</strong></span>
+            <input type="range" id="adsSpeedSlider" min="5" max="28" step="1" value="14" />
+          </div>
+          <div class="slider-row">
+            <span>حساسية النظر العام: <strong id="hipSensVal">1.5</strong></span>
+            <input type="range" id="hipSensSlider" min="0.4" max="3.5" step="0.1" value="1.5" />
+          </div>
+        </div>
+
+        <div class="setting-section">
+          <h4>حساسية كل منظار</h4>
+          <div id="scopeSensList" class="two-col-grid"></div>
+        </div>
+
+        <div class="setting-section">
+          <h4>قوة ارتداد كل سلاح</h4>
+          <div id="weaponRecoilList" class="two-col-grid"></div>
+        </div>
+
+        <div class="setting-section">
+          <h4>تخصيص أزرار الكيبورد والماوس (اضغط للتغيير)</h4>
+          <div id="keybindsList" class="two-col-grid"></div>
+        </div>
+      </div>
+
+      <button type="button" id="closeSettingsBtn" class="btn-primary" style="margin-top:12px;">حفظ الإعدادات</button>
+    </div>
+  </div>
+
+  <!-- شاشة التوقف عند الضغط على ESC -->
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="pause-card">
+      <h2>اللعبة متوقفة مؤقتاً</h2>
+      <p>حرك الماوس بحرية هنا لتعديل الإعدادات أو تشغيل المايك</p>
+      <div style="display:grid; gap:10px; margin-top:16px;">
+        <button type="button" id="resumeBtn" class="btn-primary">العودة للعب</button>
+        <button type="button" id="toggleMicPauseBtn" class="btn-secondary" style="padding:11px;">🎙️ المايك: مغلق</button>
+        <button type="button" id="openSettingsFromPause" class="btn-secondary" style="padding:11px;">⚙️ الإعدادات</button>
+        <button type="button" id="exitToStartBtn" class="btn-danger" style="padding:11px;">🚪 خروج إلى شاشة البداية</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- شاشة الموت -->
+  <div id="deathOverlay" class="death-overlay hidden">
+    <h2>💀 تم القضاء عليك!</h2>
+    <p id="deathText">إعادة الظهور خلال 3 ثوانٍ...</p>
+  </div>
+
+  <div id="damageFlash" class="damage-flash"></div>
+  <div id="flashbangOverlay" class="flashbang-overlay"></div>
+
+  <!-- عدسة المنظار (2x - 8x) -->
+  <div id="scopeOverlay" class="scope-overlay hidden">
+    <div class="scope-ring">
+      <div class="scope-h"></div>
+      <div class="scope-v"></div>
+      <div class="scope-dot"></div>
+      <span id="scopeLabelOverlay" class="scope-tag">4x</span>
+    </div>
+  </div>
+
+  <!-- واجهة اللعب (HUD) -->
+  <div id="hud" class="hidden">
+    <div class="top-left-info">
+      <div class="badge">ID: <strong id="hudRoomCode">-</strong></div>
+      <div class="badge">اللاعبون: <strong id="hudPlayerCount">1</strong> | 🤖 <strong id="hudBotsAlive">0</strong></div>
+      <div class="badge">الخريطة: <strong id="hudMapName">-</strong></div>
+      <div class="badge">المستوى: <strong id="hudLevel">1</strong> | 🪙 <strong id="hudResources">0</strong></div>
+      <div id="micHudBadge" class="badge">🎙️ مغلق (V)</div>
+    </div>
+
+    <div id="killFeed" class="kill-feed"></div>
+    <div id="coinToast" class="coin-toast hidden">+20 🪙</div>
+
+    <div id="crosshair" class="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div id="holoReticle" class="holo-reticle hidden"></div>
+      <div id="hitmarker" class="hitmarker"></div>
+    </div>
+
+    <div id="planePrompt" class="plane-prompt hidden">✈️ اضغط Space للقفز من الطائرة!</div>
+    <div id="parachutePrompt" class="parachute-prompt hidden">🪂 اضغط Space لفتح الباراشوت!</div>
+    <div id="healPrompt" class="heal-prompt hidden">💚 نقطة علاج — 0 / 60 ثانية</div>
+    <div id="knockedBanner" class="knocked-banner hidden">🩸 أنت ساقط (Knock) — بانتظار صديقك لإحيائك!</div>
+    <div id="revivePrompt" class="revive-prompt hidden">❤️ اضغط مطولاً E لإحياء زميلك (0%)</div>
+    <div id="danceBanner" class="dance-banner hidden">🕺 وضع الرقص (منظور 3) — اضغط G للإيقاف</div>
+
+    <div id="scopeBar" class="scope-bar"></div>
+
+    <div class="bottom-right-hud">
+      <div id="activeWeaponLabel" class="weapon-pill">بندقية هجومية</div>
+      <div id="grenadeLabel" class="grenade-pill">💣 متفجرة</div>
+    </div>
+
+    <div class="bottom-left-hud">
+      <div class="hp-label">الصحة: <span id="hpValue">100</span></div>
+      <div class="hp-bar-bg">
+        <div id="hpBarFill" class="hp-bar-fill"></div>
+      </div>
+      <div id="slideStatus" class="slide-status">جاهز</div>
+    </div>
+  </div>
+
+  <!-- لوحة النتائج (Tab) -->
+  <div id="scoreboard" class="scoreboard hidden">
+    <h3>لوحة النتائج</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>اللاعب</th>
+          <th>القتل</th>
+          <th>الموت</th>
+        </tr>
+      </thead>
+      <tbody id="scoreboardBody"></tbody>
+    </table>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
